@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% macro salary(v) %}
+  {%- if v.salary_from and v.salary_to -%}
+    {{ "{:,}".format(v.salary_from) }}-{{ "{:,}".format(v.salary_to) }} {{ v.currency or "" }}
+  {%- elif v.salary_from -%}
+    от {{ "{:,}".format(v.salary_from) }} {{ v.currency or "" }}
+  {%- elif v.salary_to -%}
+    до {{ "{:,}".format(v.salary_to) }} {{ v.currency or "" }}
+  {%- else -%}—{%- endif -%}
+{% endmacro %}
+
+{% set qs = "query=" ~ (filters.query | urlencode) ~ "&employer=" ~ (filters.employer | urlencode)
+          ~ "&area=" ~ (filters.area | urlencode) ~ "&min_salary=" ~ (filters.min_salary | urlencode)
+          ~ "&sort=" ~ (filters.sort | urlencode) %}
+
+{% block content %}
+<section class="card">
+  <form method="get" action="/" class="filters">
+    <div>
+      <label for="query">Поиск по названию</label>
+      <input type="text" id="query" name="query" value="{{ filters.query }}" placeholder="python developer">
+    </div>
+    <div>
+      <label for="employer">Работодатель</label>
+      <input type="text" id="employer" name="employer" value="{{ filters.employer }}">
+    </div>
+    <div>
+      <label for="area">Регион</label>
+      <input type="text" id="area" name="area" value="{{ filters.area }}">
+    </div>
+    <div>
+      <label for="min_salary">Зарплата от</label>
+      <input type="number" id="min_salary" name="min_salary" value="{{ filters.min_salary }}" min="0" step="1000">
+    </div>
+    <div>
+      <label for="sort">Сортировка</label>
+      <select id="sort" name="sort">
+        <option value="date" {% if filters.sort == "date" %}selected{% endif %}>Сначала новые</option>
+        <option value="salary" {% if filters.sort == "salary" %}selected{% endif %}>По зарплате</option>
+      </select>
+    </div>
+    <div><button type="submit">Применить</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="row">
+    <strong>Найдено вакансий: {{ total }}</strong>
+    <span class="muted">Страница {{ page }} из {{ total_pages }}</span>
+  </div>
+  {% if vacancies %}
+  <table>
+    <thead>
+      <tr><th>Вакансия</th><th>Работодатель</th><th>Регион</th><th>Зарплата</th><th>Опубликовано</th></tr>
+    </thead>
+    <tbody>
+      {% for v in vacancies %}
+      <tr>
+        <td><a href="{{ v.url }}" target="_blank" rel="noopener">{{ v.title }}</a></td>
+        <td>{{ v.employer }}</td>
+        <td>{{ v.area or "—" }}</td>
+        <td>{{ salary(v) }}</td>
+        <td class="muted">{{ v.published_at.strftime("%Y-%m-%d") if v.published_at else "—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="pagination" style="margin-top:16px;">
+    {% if page > 1 %}<a href="/?{{ qs }}&page={{ page - 1 }}">← Назад</a>{% endif %}
+    <span class="muted">{{ page }} / {{ total_pages }}</span>
+    {% if page < total_pages %}<a href="/?{{ qs }}&page={{ page + 1 }}">Вперёд →</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="muted">Вакансии не найдены. Запустите планировщик, чтобы наполнить базу.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Подписки и алерты</h2>
+  <form method="post" action="/subscriptions" class="filters">
+    <div><label for="s_query">Запрос</label><input id="s_query" name="query" required placeholder="data engineer"></div>
+    <div><label for="s_area">Регион (HH area)</label><input id="s_area" name="area" value="{{ default_area }}"></div>
+    <div><label for="s_chat">Telegram chat_id</label><input id="s_chat" name="chat_id" required></div>
+    <div><label for="s_salary">Зарплата от</label><input id="s_salary" type="number" name="min_salary" min="0" step="1000"></div>
+    <div><button type="submit">Добавить подписку</button></div>
+  </form>
+  {% if subscriptions %}
+  <table style="margin-top:16px;">
+    <thead><tr><th>Запрос</th><th>Регион</th><th>chat_id</th><th>Зарплата от</th><th>Активна</th></tr></thead>
+    <tbody>
+      {% for s in subscriptions %}
+      <tr>
+        <td>{{ s.query }}</td>
+        <td>{{ s.area }}</td>
+        <td>{{ s.chat_id }}</td>
+        <td>{{ s.min_salary or "—" }}</td>
+        <td>{{ "да" if s.active else "нет" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}
